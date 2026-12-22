@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Reglas recomendadas para Firebase Storage (para migrar fotos fuera de Base64 en Firestore)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "toledooscar96@gmail.com";
+    }
+
+    match /productos/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

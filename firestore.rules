@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Reglas recomendadas para Cloud Firestore (Bazar Bonito)
+// Desplegar desde Firebase Console -> Firestore Database -> Reglas
+// o con `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "toledooscar96@gmail.com";
+    }
+
+    // Lectura pública de listas y productos; escritura solo administrador
+    match /listas/{listId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /productos/{productId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /entregas/{deliveryId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    // Datos de compradoras (teléfonos/nombres): solo administrador
+    match /compradoras/{compradoraId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Denegar cualquier otra colección por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

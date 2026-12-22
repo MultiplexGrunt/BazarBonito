@@ -19,7 +19,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -33,6 +34,28 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+val syncWebAssets by tasks.registering(Copy::class) {
+    val repoRoot = rootProject.projectDir.parentFile
+    from(repoRoot) {
+        include(
+            "index.html",
+            "style.css",
+            "app.js",
+            "receiptCanvas.js",
+            "manifest.json",
+            "sw.js"
+        )
+    }
+    into(layout.projectDirectory.dir("src/main/assets/www"))
+    onlyIf {
+        repoRoot.resolve("index.html").exists() && repoRoot.resolve("app.js").exists()
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncWebAssets)
 }
 
 dependencies {

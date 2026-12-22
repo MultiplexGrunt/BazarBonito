@@ -18,6 +18,7 @@ import {
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { renderReceiptToCanvas, canvasToPngBlob } from "./receiptCanvas.js?v=42";
 
 // Configuración de Firebase para tu aplicación web
 const firebaseConfig = {
@@ -516,6 +517,19 @@ function escHtml(s) {
     if (typeof s !== 'string') return '';
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+/**
+ * Renderiza solo los iconos Lucide dentro de `root` cuando se indica,
+ * evitando re-escanear todo el documento en cada actualización de la UI.
+ */
+function refreshIcons(root) {
+    if (!window.lucide) return;
+    if (root && root.nodeType === 1) {
+        lucide.createIcons({ root });
+    } else {
+        lucide.createIcons();
+    }
 }
 
 // Redimensiona y comprime imagen para ahorrar Firestore y ancho de banda
@@ -1116,8 +1130,10 @@ miniDropzone.addEventListener('drop', async e => {
 btnClearImage.addEventListener('click', clearFormImage);
 
 // ── FORMULARIO: AGREGAR PRODUCTO ─────────────────────────────
+let _isSubmittingProduct = false;
 addForm.addEventListener('submit', e => {
     e.preventDefault();
+    if (_isSubmittingProduct) return;
 
     const name = inputName.value.trim();
     const price = inputPrice.value;
@@ -1131,6 +1147,10 @@ addForm.addEventListener('submit', e => {
         inputPrice.classList.add('invalid'); valid = false;
     } else { inputPrice.classList.remove('invalid'); }
     if (!valid) return;
+
+    _isSubmittingProduct = true;
+    const submitBtn = addForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
 
     const now = new Date().toISOString();
     const product = {
@@ -1162,6 +1182,11 @@ addForm.addEventListener('submit', e => {
     renderProducts();
     updateCount();
     showToast('success', `“${name}” añadido a la lista.`);
+
+    setTimeout(() => {
+        _isSubmittingProduct = false;
+        if (submitBtn) submitBtn.disabled = false;
+    }, 350);
 });
 
 // Función para autocapitalizar la primera letra de cada palabra (Title Case)
@@ -1271,27 +1296,29 @@ function renderProducts() {
     document.getElementById('total-price-available').textContent = `$${fmtPrice(totalAvailable)}`;
     document.getElementById('total-price-sold').textContent = `$${fmtPrice(totalSold)}`;
 
-    // Renderizar columna disponibles
+    // Renderizar columna disponibles (en lote con DocumentFragment)
     if (available.length === 0) {
         productsAvailable.innerHTML = '<div class="column-empty-hint">Sin productos disponibles</div>';
     } else {
+        const fragAvail = document.createDocumentFragment();
         available.forEach((p, i) => {
-            const card = createProductCard(p, i);
-            productsAvailable.appendChild(card);
+            fragAvail.appendChild(createProductCard(p, i));
         });
+        productsAvailable.appendChild(fragAvail);
     }
 
-    // Renderizar columna adjudicados
+    // Renderizar columna adjudicados (en lote con DocumentFragment)
     if (sold.length === 0) {
         productsSold.innerHTML = '<div class="column-empty-hint">Sin productos adjudicados</div>';
     } else {
+        const fragSold = document.createDocumentFragment();
         sold.forEach((p, i) => {
-            const card = createProductCard(p, i);
-            productsSold.appendChild(card);
+            fragSold.appendChild(createProductCard(p, i));
         });
+        productsSold.appendChild(fragSold);
     }
 
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(listsColumns);
 
     // Limpiar el ID después de renderizar para que no brille en futuros filtrados/búsquedas
     lastUpdatedProductId = null;
@@ -2654,7 +2681,7 @@ function createProductCard(p, i) {
         // Aplicar el filtro de búsqueda actual al finalizar el renderizado
         filterSummaryView();
 
-        if (window.lucide) lucide.createIcons();
+        refreshIcons(summaryBuyersList);
     }
 
 
@@ -2674,74 +2701,66 @@ function createProductCard(p, i) {
         }
     }
 
-    async function copyCardAsImage(cardElement, buttonElement) {        if (!window.html2canvas) {
-            showToast('error', 'Librería de captura no cargada. Revisa tu conexión.');
-            return;
-        }
-
+    async function copyCardAsImage(cardElement, buttonElement) {
         buttonElement.classList.add('loading');
         buttonElement.innerHTML = '<i data-lucide="loader"></i>';
-        if (window.lucide) lucide.createIcons();
+        refreshIcons(buttonElement);
 
-        // Ocultar temporalmente el botón de copiar para que no salga en la captura de imagen
-        const copyBtn = cardElement.querySelector('.btn-copy-img');
-        if (copyBtn) copyBtn.style.visibility = 'hidden';
-
-        // Para un look más premium en la captura, le damos un fondo oscuro sólido (o el que corresponda al tema activo)
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const bgColor = isDark ? '#161832' : '#ffffff';
-
+        let canvas = null;
         try {
-            const canvas = await html2canvas(cardElement, {
-                backgroundColor: bgColor,
-                scale: 2, // Calidad HD
-                logging: false,
-                useCORS: true
-            });
+            canvas = await renderReceiptToCanvas(cardElement);
+            const blob = await canvasToPngBlob(canvas);
 
-            canvas.toBlob(async (blob) => {
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    [blob.type]: blob
+                })
+            ]);
+
+            if (openWhatsAppOnCopy) {
+                showToast('success', '¡Imagen copiada! Pégala en el grupo Fotos.');
+                openFotosGroup();
+            } else {
+                showToast('success', '¡Imagen copiada!');
+            }
+
+            cardElement.classList.add('copied');
+            buttonElement.innerHTML = '<i data-lucide="check"></i>';
+            refreshIcons(buttonElement);
+
+            const nextCard = cardElement.parentElement.nextElementSibling;
+            if (nextCard && nextCard.classList.contains('summary-group-card')) {
+                setTimeout(() => {
+                    nextCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 400);
+            }
+        } catch (err) {
+            // Fallback nativo en Android si el portapapeles del WebView falla
+            if (
+                canvas &&
+                window.AndroidBridge &&
+                typeof window.AndroidBridge.shareImageToWhatsApp === 'function'
+            ) {
                 try {
-                    if (!blob) throw new Error('No se pudo generar la imagen');
-                    await navigator.clipboard.write([
-                        new ClipboardItem({
-                            [blob.type]: blob
-                        })
-                    ]);
-                    if (openWhatsAppOnCopy) {
-                        showToast('success', '¡Imagen copiada! Pégala en el grupo Fotos.');
-                        // Abrir el grupo "Fotos" de WhatsApp para pegar la imagen
-                        openFotosGroup();
-                    } else {
-                        showToast('success', '¡Imagen copiada!');
-                    }
-
-                    // Marcar la tarjeta como copiada e icono de check
+                    window.AndroidBridge.shareImageToWhatsApp(canvas.toDataURL('image/png'));
                     cardElement.classList.add('copied');
                     buttonElement.innerHTML = '<i data-lucide="check"></i>';
-                    if (window.lucide) lucide.createIcons();
-
-                    // Autoscroll suave a la siguiente tarjeta si existe
-                    const nextCard = cardElement.parentElement.nextElementSibling;
-                    if (nextCard && nextCard.classList.contains('summary-group-card')) {
-                        setTimeout(() => {
-                            nextCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        }, 400);
-                    }
-                } catch (err) {
-                    showToast('error', 'No se pudo copiar al portapapeles: ' + err.message);
-                    buttonElement.innerHTML = '<i data-lucide="image"></i>';
-                    if (window.lucide) lucide.createIcons();
-                } finally {
-                    if (copyBtn) copyBtn.style.visibility = 'visible';
-                    buttonElement.classList.remove('loading');
+                    refreshIcons(buttonElement);
+                    showToast('success', 'Compartiendo imagen en WhatsApp...');
+                    return;
+                } catch (bridgeErr) {
+                    console.error('Error en AndroidBridge.shareImageToWhatsApp:', bridgeErr);
                 }
-            }, 'image/png');
-        } catch (err) {
-            showToast('error', 'Error al generar la imagen: ' + err.message);
-            if (copyBtn) copyBtn.style.visibility = 'visible';
-            buttonElement.classList.remove('loading');
+            }
+
+            const msg = err?.name === 'NotAllowedError'
+                ? 'No se pudo copiar al portapapeles. Intenta de nuevo.'
+                : 'Error al copiar la imagen: ' + (err?.message || err);
+            showToast('error', msg);
             buttonElement.innerHTML = '<i data-lucide="image"></i>';
-            if (window.lucide) lucide.createIcons();
+            refreshIcons(buttonElement);
+        } finally {
+            buttonElement.classList.remove('loading');
         }
     }
 

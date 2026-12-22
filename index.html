@@ -4,13 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Gestión rápida de subastas en grupos de WhatsApp.">
+    <meta name="theme-color" content="#7c3aed">
+    <link rel="manifest" href="manifest.json">
     <title>Bonito Bazar — Control de Subastas WhatsApp</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css?v=40">
     <script src="https://unpkg.com/lucide@latest" defer></script>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js" defer></script>
 </head>
 <body>
 
@@ -603,6 +604,13 @@
     </button>
 
     <div id="toast" class="toast" aria-live="polite"></div>
-    <script type="module" src="app.js?v=40"></script>
+    <script type="module" src="app.js?v=42"></script>
+    <script>
+        if ('serviceWorker' in navigator && !window.AndroidBridge && location.protocol.startsWith('http')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

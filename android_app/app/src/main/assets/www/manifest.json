@@ -1,0 +1,11 @@
+{
+  "name": "Bonito Bazar — Control de Subastas",
+  "short_name": "Bonito Bazar",
+  "description": "Gestión rápida de subastas en grupos de WhatsApp.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0d1a",
+  "theme_color": "#7c3aed",
+  "lang": "es"
+}

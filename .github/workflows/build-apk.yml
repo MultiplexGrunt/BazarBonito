@@ -8,8 +8,28 @@ on:
   workflow_dispatch: # Permite ejecutar la compilación manualmente desde GitHub
 
 jobs:
+  web-check:
+    name: Verificar sintaxis Web (JS)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validar sintaxis de módulos JS
+        run: |
+          node --input-type=module --check < app.js
+          node --input-type=module --check < receiptCanvas.js
+          node --check sw.js
+
   build:
     name: Compilar APK
+    needs: web-check
     runs-on: ubuntu-latest
 
     steps:
