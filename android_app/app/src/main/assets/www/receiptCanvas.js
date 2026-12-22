@@ -302,8 +302,13 @@ export async function renderReceiptToCanvas(cardElement) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(totalHeight * scale);
-    const ctx = canvas.getContext('2d');
+    // alpha: false evita cualquier canal transparente (evita que WhatsApp lo trate como sticker)
+    const ctx = canvas.getContext('2d', { alpha: false });
     ctx.scale(scale, scale);
+
+    // Fondo sólido opaco para las esquinas exteriores
+    ctx.fillStyle = isDark ? '#0b0d1a' : '#fff0f3';
+    ctx.fillRect(0, 0, width, totalHeight);
 
     const cardRadius = 22;
 

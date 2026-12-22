@@ -18,7 +18,7 @@ import {
     signOut,
     onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { renderReceiptToCanvas, canvasToPngBlob } from "./receiptCanvas.js?v=42";
+import { renderReceiptToCanvas, canvasToPngBlob } from "./receiptCanvas.js?v=43";
 
 // Configuración de Firebase para tu aplicación web
 const firebaseConfig = {

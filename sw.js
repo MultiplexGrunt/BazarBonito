@@ -1,10 +1,10 @@
-const CACHE_NAME = 'bonito-bazar-shell-v42';
+const CACHE_NAME = 'bonito-bazar-shell-v43';
 const SHELL_ASSETS = [
     './',
     './index.html',
     './style.css?v=40',
-    './app.js?v=42',
-    './receiptCanvas.js?v=42',
+    './app.js?v=43',
+    './receiptCanvas.js?v=43',
     './manifest.json'
 ];
 
